@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Carwash Feedback Agent</title>
+  <style>
+    /* Light blue background, white chat, blue text */
+    :root {
+      --bg: #eaf2ff;           /* soft light blue */
+      --text: #1e3a8a;         /* blue-800 for text */
+      --muted: #3b82f6;        /* blue-500 secondary */
+      --card: transparent;     /* keep container subtle */
+      --border: #cfe1ff;       /* light blue border */
+      --bot-bubble: #ffffff;   /* white bubbles */
+      --user-bubble: #ffffff;  /* white bubbles */
+      --btn: #2563eb;          /* blue-600 */
+      --btn-hover: #1d4ed8;    /* blue-700 */
+      --notice-info-bg: #e0ecff;  /* pale blue */
+      --notice-info-text: #1e40af; /* blue-800 */
+      --notice-warn-bg: #fff7ed;  /* soft orange */
+      --notice-warn-text: #9a3412; /* orange-800 */
+      --grad-start: #93c5fd;   /* blue-300 */
+      --grad-end: #60a5fa;     /* blue-400 */
+    }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 880px; margin: 0 auto; padding: 24px; }
+    .app-header {
+      background: linear-gradient(135deg, var(--grad-start), var(--grad-end));
+      color: #ffffff;
+      padding: 18px 0;
+      box-shadow: 0 4px 16px rgba(30, 64, 175, 0.18);
+      margin-bottom: 12px;
+    }
+    .app-header .header-inner { max-width: 880px; margin: 0 auto; padding: 0 24px; }
+    .app-header h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 0.2px; }
+    .app-header .sub { opacity: 0.9; font-size: 13px; margin-top: 4px; }
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .row { display: flex; gap: 12px; align-items: center; }
+    .chat {
+      height: 420px;
+      overflow: auto;
+      border-radius: 10px;
+      background: #ffffff;            /* white chat area */
+      border: 1px solid var(--border);
+      padding: 12px;
+      box-shadow: 0 8px 28px rgba(59, 130, 246, 0.10);
+    }
+    /* Ensure blue text inside the white chat pane */
+    .chat, .chat .bubble { color: var(--text); }
+    .bubble {
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin: 8px 0;
+      max-width: 72%;
+      line-height: 1.4;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .bot { background: var(--bot-bubble); }
+    .user { background: var(--user-bubble); margin-left: auto; }
+    .meta { color: var(--muted); font-size: 12px; margin-left: 4px; }
+    input, button { font-size: 16px; }
+    input[type=text] {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      outline: none;
+    }
+    input[type=text]::placeholder { color: #94a3b8; }
+    button {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 0;
+      background: var(--btn);
+      color: #ffffff;
+      cursor: pointer;
+    }
+    button:hover { background: var(--btn-hover); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .pill {
+      padding: 6px 10px;
+      border-radius: 9999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: inline-block;
+    }
+    audio { width: 100%; margin-top: 8px; }
+    .notice {
+      position: sticky;
+      top: 0; z-index: 10;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 14px;
+      border: 1px solid var(--border);
+    }
+    .notice.info { background: var(--notice-info-bg); color: var(--notice-info-text); }
+    .notice.warn { background: var(--notice-warn-bg); color: var(--notice-warn-text); border-color: #fed7aa; }
+
+    /* Listening indicator */
+    .rec-pill { display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border-radius:9999px; background:#ffffff; color:var(--text); border:1px solid var(--border); }
+    .rec-pill .dot { width:8px; height:8px; border-radius:50%; background:#ef4444; box-shadow:0 0 0 0 rgba(239,68,68,0.8); animation:pulse 1.4s infinite; }
+    @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(239,68,68,0.8);} 70%{box-shadow:0 0 0 8px rgba(239,68,68,0);} 100%{box-shadow:0 0 0 0 rgba(239,68,68,0);} }
+  </style>
+</head>
+<body>
+  <div class="app-header">
+    <div class="header-inner">
+      <h1>Carwash Feedback Agent</h1>
+      <div class="sub">Friendly follow-ups. Quick resolutions.</div>
+    </div>
+  </div>
+  <div class="container">
+    <div id="notice" class="notice info" style="display:none"></div>
+    
+    <div class="card">
+      <div class="row">
+        <div>
+          <div><span class="pill">Session:</span> <span id="session"></span></div>
+          <div class="meta">Status: <span id="status">disconnected</span></div>
+        </div>
+        <div class="meta" style="margin-left:auto"><span id="listen-pill" class="rec-pill" style="display:none"><span class="dot"></span> Listening…</span></div>
+      </div>
+      <div class="chat" id="chat"></div>
+      <div class="row" style="margin-top: 12px;">
+        <input type="text" id="input" placeholder="Type or use mic (🎙️) e.g., '4 out of 5'" />
+        <button id="send">Send</button>
+        <button id="mic">🎙️</button>
+      </div>
+      <div style="margin-top: 8px;">
+        <button class="pill" onclick="quick(1)">1</button>
+        <button class="pill" onclick="quick(2)">2</button>
+        <button class="pill" onclick="quick(3)">3</button>
+        <button class="pill" onclick="quick(4)">4</button>
+        <button class="pill" onclick="quick(5)">5</button>
+      </div>
+      <div id="audio-wrap"></div>
+      <!-- Hidden audio element for automatic TTS playback -->
+      <audio id="tts" autoplay playsinline style="display:none"></audio>
+    </div>
+  </div>
+
+<script>
+let ws;
+let sessionId = crypto.randomUUID();
+const chat = document.getElementById('chat');
+const statusEl = document.getElementById('status');
+const sessionEl = document.getElementById('session');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+const audioWrap = document.getElementById('audio-wrap');
+const ttsAudio = document.getElementById('tts');
+let endedSession = false;
+let ttsUnlocked = false;
+let pendingTtsBlob = null;
+// De-dup guard for outgoing messages
+let lastSentText = '';
+let lastSentAt = 0;
+const micBtn = document.getElementById('mic');
+const noticeEl = document.getElementById('notice');
+const listenPill = document.getElementById('listen-pill');
+
+// Simple beep generator (Web Audio)
+let audioCtx;
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(()=>{});
+  }
+  return audioCtx;
+}
+function beep(freq = 880, dur = 0.12, vol = 0.05) {
+  const ctx = ensureAudioCtx();
+  if (!ctx) return;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.value = freq;
+  g.gain.value = vol;
+  o.connect(g).connect(ctx.destination);
+  o.start();
+  o.stop(ctx.currentTime + dur);
+}
+
+sessionEl.textContent = sessionId;
+
+function add(type, text) {
+  const div = document.createElement('div');
+  div.className = 'bubble ' + (type === 'user' ? 'user' : 'bot');
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+let reconnectDelay = 1000;
+let reconnectTimer = null;
+function connect() {
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const url = `${wsProto}://${location.host}/ws/feedback?session_id=${sessionId}&customer_name=Customer`;
+  try { clearTimeout(reconnectTimer); } catch(_) {}
+  ws = new WebSocket(url);
+  statusEl.textContent = 'connecting...';
+
+  ws.onopen = () => {
+    statusEl.textContent = 'connected';
+    reconnectDelay = 1000;
+    try { clearTimeout(reconnectTimer); } catch(_) {}
+    try { input.focus(); } catch(_){}
+    // Auto-start voice capture without clicking (after first gesture if required)
+    if (!endedSession) scheduleAutoVoiceStart();
+  };
+
+  ws.onmessage = (ev) => {
+    const data = JSON.parse(ev.data);
+    if (data.type === 'bot_text') {
+      add('bot', data.text);
+      speakSplitNetwork(data.text);
+    } else if (data.type === 'state') {
+      statusEl.textContent = `connected (${data.state})`;
+      if (data.session_id) {
+        sessionId = data.session_id;
+        sessionEl.textContent = sessionId;
+      }
+    } else if (data.type === 'end') {
+      const summary = data.summary || 'Thanks for your time!';
+      add('bot', summary);
+      // Speak the final summary as well
+      try { speakSplitNetwork(summary); } catch(_) {}
+      statusEl.textContent = 'ended';
+      ws.close();
+      endedSession = true;
+    } else if (data.type === 'error') {
+      console.error('Error from server:', data);
+    }
+  };
+
+  ws.onclose = () => {
+    statusEl.textContent = 'disconnected';
+    listenPill.style.display = 'none';
+    // simple backoff reconnect
+    try { clearTimeout(reconnectTimer); } catch(_) {}
+    reconnectTimer = setTimeout(connect, reconnectDelay);
+    reconnectDelay = Math.min(reconnectDelay * 2, 10000);
+  };
+  ws.onerror = () => { statusEl.textContent = 'error'; };
+}
+
+function sendIfNotDuplicate(text) {
+  const norm = String(text || '').trim().toLowerCase();
+  const now = Date.now();
+  if (!norm || !ws || ws.readyState !== 1) return;
+  if (norm === lastSentText && (now - lastSentAt) < 3500) return;
+  lastSentText = norm; lastSentAt = now;
+  add('user', text);
+  ws.send(JSON.stringify({ type: 'user_text', text }));
+}
+
+function sendTyped() {
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  sendIfNotDuplicate(text);
+}
+sendBtn.onclick = () => { sendTyped(); };
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendTyped(); } });
+let typingTimer = null;
+input.addEventListener('input', () => {
+  if (asrRecording) return; // avoid sending partial ASR live text
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => { sendTyped(); }, 1200);
+});
+
+function quick(n) {
+  if (!ws || ws.readyState !== 1) return;
+  add('user', String(n));
+  ws.send(JSON.stringify({ type: 'rating', value: n }));
+}
+
+connect();
+
+// Focus the input so typing can happen immediately (also provides a user gesture soon)
+window.addEventListener('load', () => { try { input.focus(); } catch(_){} });
+
+function showNotice(msg, kind = 'info') {
+  if (!noticeEl) return;
+  noticeEl.textContent = msg;
+  noticeEl.className = 'notice ' + kind;
+  noticeEl.style.display = 'block';
+  clearTimeout(showNotice._t);
+  showNotice._t = setTimeout(() => { noticeEl.style.display = 'none'; }, 4000);
+}
+
+// Auto-play TTS helper with graceful handling of autoplay policies
+function playTTSBlob(blob) {
+  try {
+    if (ttsUnlocked) {
+      playNow(blob);
+      return;
+    }
+    pendingTtsBlob = blob;
+    // Try to play immediately; if blocked, attach passive unlock handlers (keydown/move/touch)
+    const url = URL.createObjectURL(blob);
+    ttsAudio.src = url;
+    ttsAudio.play().then(() => { ttsUnlocked = true; pendingTtsBlob = null; })
+      .catch(() => { attachUnlockHandlers(); });
+  } catch (_) {}
+}
+
+// Queue-based TTS playback: split long text into sentences and play sequentially
+function speakSplitNetwork(text) {
+  const parts = splitSentences(text);
+  if (!parts.length) return;
+  let idx = 0;
+  const next = () => {
+    if (idx >= parts.length) return;
+    const seg = parts[idx++];
+    const url = `/tts?text=${encodeURIComponent(seg)}&session_id=${sessionId}`;
+    fetch(url)
+      .then(async (r) => {
+        const ct = r.headers.get('content-type') || '';
+        if (!r.ok || !ct.startsWith('audio/')) return null;
+        return r.blob();
+      })
+      .then((b) => { if (b) enqueueTTSBlob(b); next(); })
+      .catch(() => { next(); });
+  };
+  next();
+}
+
+function splitSentences(s) {
+  const raw = String(s || '').trim();
+  if (!raw) return [];
+  // Split on sentence boundaries and keep order
+  const arr = raw.split(/(?<=[.!?])\s+/g).map(t => t.trim()).filter(Boolean);
+  // Merge very short fragments with neighbors
+  const out = [];
+  for (let i = 0; i < arr.length; i++) {
+    const cur = arr[i];
+    if (cur.length < 40 && i+1 < arr.length) {
+      out.push(`${cur} ${arr[i+1]}`);
+      i++;
+    } else {
+      out.push(cur);
+    }
+  }
+  return out;
+}
+
+let ttsQueue = [];
+let ttsPlaying = false;
+let pausedForTTS = false;
+
+function enqueueTTSBlob(blob) {
+  ttsQueue.push(blob);
+  if (!ttsPlaying) playNextTTS();
+}
+
+function playNextTTS() {
+  if (!ttsQueue.length) { ttsPlaying = false; if (!endedSession) try { scheduleAutoVoiceStart(); } catch(_){} return; }
+  ttsPlaying = true;
+  const blob = ttsQueue.shift();
+  const url = URL.createObjectURL(blob);
+  ttsAudio.src = url;
+  const cleanup = () => { URL.revokeObjectURL(url); };
+  ttsAudio.onplaying = () => {
+    // Pause mic while TTS plays to avoid echoing the bot
+    if (asrRecording) { pausedForTTS = true; stopAsr(); }
+  };
+  const onDone = () => {
+    ttsAudio.onended = null; ttsAudio.onerror = null; ttsAudio.onplaying = null; cleanup();
+    ttsPlaying = false;
+    playNextTTS();
+  };
+  ttsAudio.onended = onDone;
+  ttsAudio.onerror = onDone;
+  ttsAudio.play().catch(() => { onDone(); });
+}
+
+function playNow(blob) {
+  const url = URL.createObjectURL(blob);
+  ttsAudio.src = url;
+  ttsAudio.play().catch(()=>{});
+}
+
+function attachUnlockHandlers() {
+  const unlock = () => {
+    ttsUnlocked = true;
+    // also resume web audio for beeps if needed
+    try { (window.AudioContext||window.webkitAudioContext) && audioCtx && audioCtx.resume && audioCtx.resume(); } catch(_){}
+    if (pendingTtsBlob) {
+      playNow(pendingTtsBlob);
+      pendingTtsBlob = null;
+    }
+  };
+  window.addEventListener('pointerdown', unlock, { once: true });
+  window.addEventListener('keydown', unlock, { once: true });
+  window.addEventListener('mousemove', unlock, { once: true });
+  window.addEventListener('touchstart', unlock, { once: true });
+}
+
+// Simple ASR integration using /ws/asr
+let asrWs = null;
+let mediaRecorder = null;
+let asrRecording = false;
+let autoVoiceStarted = false;
+let autoVoiceArmed = false;
+let autoVoice = false;
+let lastLiveAt = 0;
+let asrSilenceTimer = null;
+
+async function toggleMic() {
+  if (asrRecording) {
+    stopAsr();
+    return;
+  }
+  try {
+    autoVoice = true; // enable continuous auto-capture of utterances
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const url = `${wsProto}://${location.host}/ws/asr`;
+    asrWs = new WebSocket(url);
+    asrWs.onopen = () => {
+      asrRecording = true;
+      micBtn.textContent = '⏹️ Listening';
+      startRecorder(stream);
+      showNotice('Recording… speak now', 'info');
+      try { beep(920, 0.09, 0.06); } catch(_){}
+      listenPill.style.display = '';
+      lastLiveAt = 0;
+      if (asrSilenceTimer) clearInterval(asrSilenceTimer);
+      asrSilenceTimer = setInterval(() => {
+        if (!asrRecording) return;
+        if (lastLiveAt && Date.now() - lastLiveAt > 1400) {
+          stopAsr();
+        }
+      }, 400);
+    };
+    asrWs.onmessage = (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        if (data.type === 'live_transcript') {
+          input.value = data.text;
+          if (data.text && data.text.trim()) lastLiveAt = Date.now();
+        } else if (data.type === 'final_transcript') {
+          // Cancel any pending typing auto-send and clear the input to avoid duplicates
+          try { clearTimeout(typingTimer); } catch(_) {}
+          input.value = '';
+          const text = (data.text || '').trim();
+          if (text) { sendIfNotDuplicate(text); }
+          // Stop current utterance and optionally auto-restart for the next
+          stopAsr();
+          if (autoVoice && !endedSession) {
+            setTimeout(() => { if (!asrRecording) toggleMic(); }, 1000);
+          }
+        } else if (data.type === 'error') {
+          showNotice(data.message || 'ASR error', 'warn');
+          stopAsr();
+        }
+      } catch {}
+    };
+    asrWs.onclose = () => { stopAsr(); };
+    asrWs.onerror = () => { showNotice('ASR connection error', 'warn'); stopAsr(); };
+  } catch (e) {
+    showNotice('Microphone permission denied', 'warn');
+  }
+}
+
+function scheduleAutoVoiceStart() {
+  if (autoVoiceStarted || autoVoiceArmed) return;
+  // Try immediately; if the browser requires a gesture, arm listeners
+  autoVoiceArmed = true;
+  tryStartVoice();
+  const armOnce = () => { if (!autoVoiceStarted) tryStartVoice(); cleanup(); };
+  function cleanup(){
+    window.removeEventListener('pointerdown', armOnce);
+    window.removeEventListener('touchstart', armOnce);
+    window.removeEventListener('keydown', armOnce);
+    window.removeEventListener('mousemove', armOnce);
+  }
+  window.addEventListener('pointerdown', armOnce, { once: true });
+  window.addEventListener('touchstart', armOnce, { once: true });
+  window.addEventListener('keydown', armOnce, { once: true });
+  window.addEventListener('mousemove', armOnce, { once: true });
+}
+
+function tryStartVoice(){
+  if (endedSession || asrRecording) return;
+  autoVoiceStarted = true;
+  toggleMic();
+}
+
+function startRecorder(stream) {
+  const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+  mediaRecorder = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 128000 });
+  mediaRecorder.ondataavailable = (e) => {
+    if (e.data && e.data.size > 0 && asrWs && asrWs.readyState === 1) asrWs.send(e.data);
+  };
+  mediaRecorder.onstop = () => {
+    if (asrWs && asrWs.readyState === 1) asrWs.send(JSON.stringify({ type: 'stop_recording' }));
+    stream.getTracks().forEach(t => t.stop());
+  };
+  mediaRecorder.start(150);
+}
+
+function stopAsr() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+  if (asrWs && asrWs.readyState === 1) asrWs.close();
+  asrRecording = false;
+  micBtn.textContent = '🎙️';
+  listenPill.style.display = 'none';
+  try { beep(600, 0.09, 0.05); } catch(_){}
+  if (asrSilenceTimer) { clearInterval(asrSilenceTimer); asrSilenceTimer = null; }
+}
+
+micBtn.onclick = toggleMic;
+</script>
+</body>
+</html>

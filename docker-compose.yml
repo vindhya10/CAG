@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    ports: 
+      - "6379:6379"
+    command: 
+      - "redis-server"
+      - "--appendonly"
+      - "yes"
+    volumes: 
+      - "./docker-data/redis:/data"
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file: .env
+    ports: 
+      - "8000:8000"
+    restart: unless-stopped
+    depends_on: 
+      - redis
+    volumes:
+      - ./server:/app/server
+      - ./client:/app/client
+    healthcheck:
+      test: 
+        - "CMD-SHELL"
+        - "curl -fsS http://localhost:8000/health || exit 1"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  client:
+    image: nginx:alpine
+    ports: 
+      - "8080:80"
+    restart: unless-stopped
+    volumes:
+      - ./client:/usr/share/nginx/html:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro

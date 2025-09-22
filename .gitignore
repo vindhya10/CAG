@@ -1,0 +1,22 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Docker / Redis data
+docker-data/
+
+# Virtual environments
+venv/
+.env
+*.env
+key_file.json
+
+# Logs
+*.log
+
+# OS / IDE
+.DS_Store
+.idea/
+
